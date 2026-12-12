@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ParsedQuestion } from "@/lib/ai";
 import { calculateGrade } from "@/lib/grade-calculator";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -14,7 +13,8 @@ import { frontendLogger } from "@/lib/frontend-logger";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { TagInput } from "@/components/tag-input";
 import { NotebookSelector } from "@/components/notebook-selector";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getGradeSemesterGroups, isKnownGradeSemester, type GradeStage } from "@/lib/grade-options";
 import { apiClient } from "@/lib/api-client";
 import { UserProfile, Notebook } from "@/types/api";
 import { inferSubjectFromName } from "@/lib/knowledge-tags";
@@ -22,12 +22,20 @@ import { normalizeMistakeStatusForSave, type MistakeStatus } from "@/lib/mistake
 import type { ReanswerQuestionResult } from "@/lib/ai/types";
 import { buildReanswerRequestBody } from "@/lib/reanswer-request";
 import { GeogebraDemo } from "@/components/geogebra-demo";
+import { buildOriginalImageSnippet, hasOriginalImageToken } from "@/lib/markdown-utils";
 
 interface ParsedQuestionWithSubject extends ParsedQuestion {
     subjectId?: string;
     gradeSemester?: string;
     paperLevel?: string;
     geogebraCommands?: string;
+}
+
+/** 年级下拉的学段分组标题 */
+function gradeStageLabel(stage: GradeStage, t: ReturnType<typeof useLanguage>['t']): string {
+    if (stage === 'primary') return t.auth?.primary || 'Primary School';
+    if (stage === 'junior_high') return t.auth?.juniorHigh || 'Junior High';
+    return t.auth?.seniorHigh || 'Senior High';
 }
 
 interface CorrectionEditorProps {
@@ -64,8 +72,8 @@ export function CorrectionEditor({ initialData, onSave, onCancel, imagePreview, 
 
     const [educationStage, setEducationStage] = useState<string | undefined>(undefined);
     const [notebooks, setNotebooks] = useState<Notebook[]>([]);
-
-
+    // 用户是否已手动改过年级：改过之后不再用异步拿到的默认值覆盖
+    const gradeTouchedRef = useRef(false);
 
     // Fetch user info and calculate grade on mount
     useEffect(() => {
@@ -76,14 +84,38 @@ export function CorrectionEditor({ initialData, onSave, onCancel, imagePreview, 
 
         apiClient.get<UserProfile>("/api/user")
             .then(user => {
-                if (user && user.educationStage && user.enrollmentYear) {
-                    const grade = calculateGrade(user.educationStage, user.enrollmentYear, new Date(), language);
-                    setData(prev => ({ ...prev, gradeSemester: grade }));
+                if (!user) return;
+                if (user.educationStage) {
                     setEducationStage(user.educationStage);
+                }
+
+                // 默认年级优先级：用户在设置里选定的默认年级 > 按入学年份推算
+                let defaultGrade: string | null = null;
+                if (user.defaultGradeSemester) {
+                    defaultGrade = user.defaultGradeSemester;
+                } else if (user.educationStage && user.enrollmentYear) {
+                    defaultGrade = calculateGrade(user.educationStage, user.enrollmentYear, new Date(), language);
+                }
+
+                if (defaultGrade && !gradeTouchedRef.current) {
+                    setData(prev => ({ ...prev, gradeSemester: defaultGrade! }));
                 }
             })
             .catch(err => console.error("Failed to fetch user info for grade calculation:", err));
     }, [language]);
+
+    // 图形题：AI 判定这道题必须看图才能理解时，自动把原图插入正文，
+    // 这样保存后错题记录/打印直接能看到图，不用再展开原图。
+    useEffect(() => {
+        if (!imagePreview || !initialData.requiresImage) return;
+        setData(prev => {
+            if (hasOriginalImageToken(prev.questionText)) return prev;
+            return {
+                ...prev,
+                questionText: `${prev.questionText || ''}${buildOriginalImageSnippet(prev.questionText)}`,
+            };
+        });
+    }, [imagePreview, initialData.requiresImage]);
 
     // 重新解题函数
     const handleReanswer = async () => {
@@ -256,11 +288,35 @@ export function CorrectionEditor({ initialData, onSave, onCancel, imagePreview, 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label>{t.editor.gradeSemester || "Grade/Semester"}</Label>
-                            <Input
-                                value={data.gradeSemester || ""}
-                                onChange={(e) => setData({ ...data, gradeSemester: e.target.value })}
-                                placeholder="e.g. Junior High Grade 1, 1st Semester"
-                            />
+                            <Select
+                                value={data.gradeSemester || undefined}
+                                onValueChange={(val) => {
+                                    gradeTouchedRef.current = true;
+                                    setData({ ...data, gradeSemester: val });
+                                }}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder={t.editor.gradeSemesterPlaceholder || "选择年级/学期"} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {getGradeSemesterGroups().map((group) => (
+                                        <SelectGroup key={group.stage}>
+                                            <SelectLabel>{gradeStageLabel(group.stage, t)}</SelectLabel>
+                                            {group.options.map((option) => (
+                                                <SelectItem key={option.value} value={option.value}>
+                                                    {option.value}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectGroup>
+                                    ))}
+                                    {data.gradeSemester &&
+                                        !isKnownGradeSemester(data.gradeSemester) && (
+                                            <SelectItem value={data.gradeSemester}>
+                                                {data.gradeSemester}
+                                            </SelectItem>
+                                        )}
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div className="space-y-2">
                             <Label>{t.editor.paperLevel || "Paper Level"}</Label>
@@ -281,7 +337,31 @@ export function CorrectionEditor({ initialData, onSave, onCancel, imagePreview, 
                     </div>
 
                     <div className="space-y-2">
-                        <Label>{t.editor.question}</Label>
+                        <div className="flex items-center justify-between gap-2">
+                            <Label>{t.editor.question}</Label>
+                            {imagePreview && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs"
+                                    disabled={hasOriginalImageToken(data.questionText)}
+                                    onClick={() =>
+                                        setData(prev => ({
+                                            ...prev,
+                                            questionText: `${prev.questionText || ''}${buildOriginalImageSnippet(prev.questionText)}`,
+                                        }))
+                                    }
+                                    title={
+                                        t.editor.insertImageHint ||
+                                        '把原题图片插入到题目文本中，图片会直接显示在题目里'
+                                    }
+                                >
+                                    {hasOriginalImageToken(data.questionText)
+                                        ? (t.editor.imageInserted || '已插入原图')
+                                        : (t.editor.insertImage || '插入原图')}
+                                </Button>
+                            )}
+                        </div>
                         <Textarea
                             value={data.questionText}
                             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setData({ ...data, questionText: e.target.value })}
@@ -404,7 +484,7 @@ export function CorrectionEditor({ initialData, onSave, onCancel, imagePreview, 
                             <CardTitle>{t.editor.preview?.question || "Question Preview"}</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <MarkdownRenderer content={data.questionText} />
+                            <MarkdownRenderer content={data.questionText} originalImageUrl={imagePreview} />
                         </CardContent>
                     </Card>
 

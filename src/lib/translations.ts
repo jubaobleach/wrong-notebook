@@ -120,6 +120,7 @@ export const translations = {
             save: "Save to Notebook",
             selectNotebook: "Select Notebook",
             gradeSemester: "Grade/Semester",
+            gradeSemesterPlaceholder: "Select grade / semester",
             preview: {
                 question: "Question Preview",
                 answer: "Answer Preview",
@@ -143,6 +144,9 @@ export const translations = {
             reanswering: "AI solving...",
             reanswer: "🔄 Reanswer (based on corrected question)",
             reanswerHint: "💡 If the question was misrecognized, correct it and click to regenerate answer",
+            insertImage: "Insert original image",
+            imageInserted: "Image inserted",
+            insertImageHint: "Embed the original image into the question text so it shows without opening the image viewer",
             placeholder: "Supports Markdown and LaTeX...",
         },
         notebook: {
@@ -381,6 +385,10 @@ export const translations = {
             account: {
                 changePassword: "Change Password (Leave empty to keep)",
                 update: "Update Profile",
+                defaultGrade: "Default Grade / Semester",
+                defaultGradePlaceholder: "Select a default grade",
+                defaultGradeNone: "Not set (derive from enrollment year)",
+                defaultGradeHint: "Once set, this grade is filled in automatically when adding a wrong answer.",
             },
             ai: {
                 save: "Save AI Settings",
@@ -830,6 +838,7 @@ export const translations = {
             save: "保存到错题本",
             selectNotebook: "选择错题本",
             gradeSemester: "年级/学期",
+            gradeSemesterPlaceholder: "选择年级/学期",
             preview: {
                 question: "题目预览",
                 answer: "答案预览",
@@ -853,6 +862,9 @@ export const translations = {
             reanswering: "AI 正在解题...",
             reanswer: "🔄 重新解题（根据校正后的题目）",
             reanswerHint: "💡 如果题目识别有误，校正题目后点击此按钮让 AI 重新生成答案和解析",
+            insertImage: "插入原图",
+            imageInserted: "已插入原图",
+            insertImageHint: "把原题图片插入到题目文本中，图片会直接显示在题目里，无需再点开原图",
             placeholder: "支持 Markdown 和 LaTeX...",
         },
         notebook: {
@@ -1091,6 +1103,10 @@ export const translations = {
             account: {
                 changePassword: "修改密码 (留空不修改)",
                 update: "更新个人信息",
+                defaultGrade: "默认年级",
+                defaultGradePlaceholder: "选择默认年级",
+                defaultGradeNone: "不设置（按入学年份推算）",
+                defaultGradeHint: "设置后，录入错题时会自动填入该年级，无需每次手动输入。",
             },
             ai: {
                 save: "保存 AI 设置",

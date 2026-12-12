@@ -392,6 +392,18 @@ export function ErrorList({ subjectId, subjectName }: ErrorListProps = {}) {
                                         </div>
                                     </CardHeader>
                                     <CardContent>
+                                        {/* 原题图片缩略图：图形题不必再进详情页展开原图 */}
+                                        {item.originalImageUrl && (
+                                            <div className="mb-3 overflow-hidden rounded-md border bg-muted/30">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={item.originalImageUrl}
+                                                    alt={t.detail?.originalProblem || "原题图片"}
+                                                    className="h-32 w-full object-contain"
+                                                    loading="lazy"
+                                                />
+                                            </div>
+                                        )}
                                         <div className="text-sm line-clamp-3">
                                             {(() => {
                                                 // 提取文本并清理 LaTeX/Markdown 格式

@@ -160,6 +160,19 @@ async function main() {
         }
         console.log(`[RebuildTags] Backed up ${associations.length} associations from ${errorItemsWithSystemTags.length} items`);
 
+        // 同时记录「自定义标签 → 它挂靠的系统父节点名称」。
+        // 重建系统标签会先删除父节点（外键是 SetNull），若不恢复，
+        // 用户自定义标签会掉到顶层，知识点筛选里就找不到了。
+        const customTagParents = await tx.knowledgeTag.findMany({
+            where: { isSystem: false, parentId: { not: null } },
+            select: {
+                id: true,
+                subject: true,
+                parent: { select: { name: true, subject: true } },
+            },
+        });
+        console.log(`[RebuildTags] Backed up ${customTagParents.length} custom tag parent links`);
+
         // ========== STEP 2: 删除旧标签并重建 ==========
         console.log('[RebuildTags] Step 2: Rebuilding system tags...');
 
@@ -277,6 +290,28 @@ async function main() {
         }
 
         console.log(`[RebuildTags] Restored ${associationsRestored} associations, created ${customTagsCreated} custom tags`);
+
+        // ========== STEP 4: 恢复自定义标签的系统父节点 ==========
+        let customParentsRestored = 0;
+        for (const link of customTagParents) {
+            if (!link.parent) continue;
+            const parentInSameSubject = await tx.knowledgeTag.findFirst({
+                where: {
+                    name: link.parent.name,
+                    subject: link.parent.subject ?? link.subject,
+                    isSystem: true,
+                },
+                select: { id: true },
+            });
+            if (parentInSameSubject) {
+                await tx.knowledgeTag.update({
+                    where: { id: link.id },
+                    data: { parentId: parentInSameSubject.id },
+                });
+                customParentsRestored++;
+            }
+        }
+        console.log(`[RebuildTags] Restored ${customParentsRestored}/${customTagParents.length} custom tag parent links`);
     }, {
         timeout: 120000
     });

@@ -12,13 +12,15 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { TagInput } from "@/components/tag-input";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiClient } from "@/lib/api-client";
 import { UserProfile, Notebook } from "@/types/api";
 import { inferSubjectFromName } from "@/lib/knowledge-tags";
 import { getMistakeStatusLabel, normalizeMistakeStatusForSave } from "@/lib/mistake-status";
 import { NotebookSelector } from "@/components/notebook-selector";
 import { GeogebraDemo } from "@/components/geogebra-demo";
+import { getGradeSemesterGroups, isKnownGradeSemester } from "@/lib/grade-options";
+import { hasOriginalImageToken } from "@/lib/markdown-utils";
 
 interface KnowledgeTag {
     id: string;
@@ -496,7 +498,7 @@ export default function ErrorDetailPage() {
                                 <Textarea value={questionInput} onChange={e => setQuestionInput(e.target.value)} placeholder="Enter question text..." rows={8} className="w-full font-mono text-sm" />
                                 <div className="flex gap-2"><Button size="sm" onClick={saveQuestionHandler}><Save className="h-4 w-4 md:h-6 md:w-6 mr-1" />{t.common?.save || "Save"}</Button><Button size="sm" variant="outline" onClick={cancelEditingQuestion}><X className="h-4 w-4 md:h-6 md:w-6 mr-1" />{t.common?.cancel || "Cancel"}</Button></div>
                             </div>
-                        ) : <MarkdownRenderer content={item.questionText} />}
+                        ) : <MarkdownRenderer content={item.questionText} originalImageUrl={item.originalImageUrl} />}
 
                         <div className="space-y-2">
                             <div className="flex justify-between items-center"><h4 className="text-sm font-semibold">{t.editor?.tags || "Knowledge Tags"}</h4>{!isEditingTags && <Button variant="ghost" size="sm" onClick={startEditingTags}><Edit className="h-4 w-4 md:h-6 md:w-6 mr-1" />{t.common?.edit || "Edit"}</Button>}</div>
@@ -514,7 +516,7 @@ export default function ErrorDetailPage() {
                             {isEditingMetadata ? (
                                 <div className="space-y-3">
                                     <div className="space-y-2"><label className="text-sm text-muted-foreground">{t.notebooks?.title || "Notebook"}</label><NotebookSelector value={notebookInput || undefined} onChange={setNotebookInput} /></div>
-                                    <div className="space-y-2"><label className="text-sm text-muted-foreground">{t.filter.grade}</label><Input value={gradeSemesterInput} onChange={e => setGradeSemesterInput(e.target.value)} placeholder={t.notebook?.gradeSemesterPlaceholder || "e.g. Grade 7, Semester 1"} /></div>
+                                    <div className="space-y-2"><label className="text-sm text-muted-foreground">{t.filter.grade}</label><Select value={gradeSemesterInput || undefined} onValueChange={setGradeSemesterInput}><SelectTrigger><SelectValue placeholder={t.notebook?.gradeSemesterPlaceholder || "选择年级/学期"} /></SelectTrigger><SelectContent>{getGradeSemesterGroups().map((group) => (<SelectGroup key={group.stage}><SelectLabel>{group.stage === 'primary' ? (t.auth?.primary || 'Primary School') : group.stage === 'junior_high' ? (t.auth?.juniorHigh || 'Junior High') : (t.auth?.seniorHigh || 'Senior High')}</SelectLabel>{group.options.map((option) => (<SelectItem key={option.value} value={option.value}>{option.value}</SelectItem>))}</SelectGroup>))}{gradeSemesterInput && !isKnownGradeSemester(gradeSemesterInput) && (<SelectItem value={gradeSemesterInput}>{gradeSemesterInput}</SelectItem>)}</SelectContent></Select></div>
                                     <div className="space-y-2"><label className="text-sm text-muted-foreground">{t.filter.paperLevel}</label><Select value={paperLevelInput} onValueChange={setPaperLevelInput}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="a">{t.editor.paperLevels?.a || "Paper A"}</SelectItem><SelectItem value="b">{t.editor.paperLevels?.b || "Paper B"}</SelectItem><SelectItem value="other">{t.editor.paperLevels?.other || "Other"}</SelectItem></SelectContent></Select></div>
                                     <div className="flex gap-2"><Button size="sm" onClick={saveMetadataHandler}><Save className="h-4 w-4 md:h-6 md:w-6 mr-1" />{t.common?.save || "Save"}</Button><Button size="sm" variant="outline" onClick={cancelEditingMetadata}><X className="h-4 w-4 md:h-6 md:w-6 mr-1" />{t.common?.cancel || "Cancel"}</Button></div>
                                 </div>
@@ -527,7 +529,7 @@ export default function ErrorDetailPage() {
                             )}
                         </div>
 
-                        {item.originalImageUrl && (
+                        {item.originalImageUrl && !hasOriginalImageToken(item.questionText) && (
                             <div className="pt-3">
                                 <Button variant="outline" size="sm" onClick={() => setShowQuestionImage(!showQuestionImage)} className="flex items-center gap-2">
                                     {showQuestionImage ? <><EyeOff className="h-4 w-4 md:h-6 md:w-6" />隐藏原题图片</> : <><ImageIcon className="h-4 w-4 md:h-6 md:w-6" />查看原题图片</>}

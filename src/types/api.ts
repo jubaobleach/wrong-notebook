@@ -89,6 +89,8 @@ export interface UserProfile {
     name?: string | null;
     educationStage?: string | null;
     enrollmentYear?: number | null;
+    /** 录入错题时默认使用的年级/学期，如「五年级上」 */
+    defaultGradeSemester?: string | null;
     role: string;
     isActive: boolean;
 }
@@ -98,6 +100,8 @@ export interface UpdateUserProfileRequest {
     email?: string;
     educationStage?: string;
     enrollmentYear?: number;
+    /** 传空字符串表示清空默认年级 */
+    defaultGradeSemester?: string | null;
     password?: string;
 }
 

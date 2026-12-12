@@ -57,12 +57,15 @@ export async function POST(req: Request) {
                 // 获取用户信息
                 const user = await prisma.user.findUnique({
                     where: { email: session.user.email },
-                    select: { educationStage: true, enrollmentYear: true }
+                    select: { educationStage: true, enrollmentYear: true, defaultGradeSemester: true }
                 });
 
                 if (user) {
                     userGrade = calculateGradeNumber(user.educationStage, user.enrollmentYear);
-                    if (user.educationStage && user.enrollmentYear) {
+                    if (user.defaultGradeSemester) {
+                        // 用户在设置里选定的年级优先于按入学年份推算的结果
+                        userGradeSemester = user.defaultGradeSemester;
+                    } else if (user.educationStage && user.enrollmentYear) {
                         userGradeSemester = calculateGrade(user.educationStage, user.enrollmentYear, new Date(), 'zh');
                     }
                     logger.debug({ userGrade, userGradeSemester }, 'Calculated user grade');

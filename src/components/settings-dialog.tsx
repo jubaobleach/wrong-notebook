@@ -16,7 +16,9 @@ import { Switch } from "@/components/ui/switch";
 import {
     Select,
     SelectContent,
+    SelectGroup,
     SelectItem,
+    SelectLabel,
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
@@ -32,6 +34,8 @@ import { AppConfig, UserProfile, UpdateUserProfileRequest, OpenAIInstance } from
 import { buildAITestRequest } from "@/lib/ai/client-request";
 import { ModelSelector } from "@/components/ui/model-selector";
 import { PromptSettings } from "@/components/settings/prompt-settings";
+import { GRADE_SEMESTER_OPTIONS, getGradeSemesterGroups, type GradeStage } from "@/lib/grade-options";
+import type { translations } from "@/lib/translations";
 
 import { MessageSquareText, Info, ExternalLink, Github, ScrollText } from "lucide-react";
 const MAX_OPENAI_INSTANCES = 10;
@@ -45,11 +49,20 @@ function generateId(): string {
     });
 }
 
+/** 年级下拉的学段分组标题 */
+function gradeStageLabel(stage: GradeStage, t: typeof translations['en']): string {
+    if (stage === 'primary') return t.auth?.primary || 'Primary School';
+    if (stage === 'junior_high') return t.auth?.juniorHigh || 'Junior High';
+    return t.auth?.seniorHigh || 'Senior High';
+}
+
 interface ProfileFormState {
     name: string;
     email: string;
     educationStage: string;
     enrollmentYear: string | number;
+    /** 录入错题时的默认年级，如「五年级上」；空字符串表示不设置 */
+    defaultGradeSemester: string;
     password: string;
 }
 
@@ -87,6 +100,7 @@ export function SettingsDialog() {
         email: "",
         educationStage: "",
         enrollmentYear: "",
+        defaultGradeSemester: "",
         password: ""
     });
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -136,6 +150,7 @@ export function SettingsDialog() {
                 email: data.email || "",
                 educationStage: data.educationStage || "",
                 enrollmentYear: data.enrollmentYear || "",
+                defaultGradeSemester: data.defaultGradeSemester || "",
                 password: ""
             });
         } catch (error) {
@@ -224,6 +239,8 @@ export function SettingsDialog() {
                 name: profile.name,
                 email: profile.email,
                 educationStage: profile.educationStage,
+                // 空字符串 = 清除默认年级
+                defaultGradeSemester: profile.defaultGradeSemester || null,
             };
 
             if (profile.enrollmentYear) {
@@ -857,6 +874,54 @@ export function SettingsDialog() {
                                             placeholder="YYYY"
                                         />
                                     </div>
+                                </div>
+
+                                {/* 默认年级：录入错题时自动带出，免去每题手打 */}
+                                <div className="space-y-2">
+                                    <Label>{t.settings?.account?.defaultGrade || "默认年级"}</Label>
+                                    <Select
+                                        value={profile.defaultGradeSemester || "__none__"}
+                                        onValueChange={(val) =>
+                                            setProfile({
+                                                ...profile,
+                                                defaultGradeSemester: val === "__none__" ? "" : val,
+                                            })
+                                        }
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder={t.settings?.account?.defaultGradePlaceholder || "选择默认年级"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="__none__">
+                                                {t.settings?.account?.defaultGradeNone || "不设置（按入学年份推算）"}
+                                            </SelectItem>
+                                            {getGradeSemesterGroups().map((group) => (
+                                                <SelectGroup key={group.stage}>
+                                                    <SelectLabel>
+                                                        {gradeStageLabel(group.stage, t)}
+                                                    </SelectLabel>
+                                                    {group.options.map((option) => (
+                                                        <SelectItem key={option.value} value={option.value}>
+                                                            {option.value}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectGroup>
+                                            ))}
+                                            {/* 历史数据里可能出现非标准值（如「初一，上期」），保留可选项 */}
+                                            {profile.defaultGradeSemester &&
+                                                !GRADE_SEMESTER_OPTIONS.some(
+                                                    (option) => option.value === profile.defaultGradeSemester,
+                                                ) && (
+                                                    <SelectItem value={profile.defaultGradeSemester}>
+                                                        {profile.defaultGradeSemester}
+                                                    </SelectItem>
+                                                )}
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-xs text-muted-foreground">
+                                        {t.settings?.account?.defaultGradeHint ||
+                                            "设置后，录入错题时会自动填入该年级，无需每次手动输入。"}
+                                    </p>
                                 </div>
 
                                 <div className="space-y-3 pt-2 border-t">

@@ -122,11 +122,13 @@ async function createErrorItem(
 
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { educationStage: true, enrollmentYear: true }
+        select: { educationStage: true, enrollmentYear: true, defaultGradeSemester: true }
     });
 
     let finalGradeSemester: string | null = null;
-    if (user?.educationStage && user?.enrollmentYear) {
+    if (user?.defaultGradeSemester) {
+        finalGradeSemester = user.defaultGradeSemester;
+    } else if (user?.educationStage && user?.enrollmentYear) {
         finalGradeSemester = calculateGrade(user.educationStage, user.enrollmentYear);
     }
 

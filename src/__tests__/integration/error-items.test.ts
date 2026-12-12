@@ -253,6 +253,65 @@ describe('/api/error-items', () => {
             expect(mocks.mockPrismaErrorItem.create).toHaveBeenCalled();
         });
 
+        it('未提供年级时应使用用户在设置里选定的默认年级', async () => {
+            mocks.mockPrismaUser.findUnique.mockResolvedValue({
+                ...mockUser,
+                defaultGradeSemester: '三年级下',
+            });
+            mocks.mockPrismaErrorItem.create.mockResolvedValue({
+                id: 'error-item-default-grade',
+                userId: 'user-123',
+                masteryLevel: 0,
+            });
+
+            const request = new Request('http://localhost/api/error-items', {
+                method: 'POST',
+                body: JSON.stringify({
+                    questionText: '默认年级题目',
+                    answerText: '答案',
+                    analysis: '解析',
+                    knowledgePoints: [],
+                    originalImageUrl: '',
+                }),
+                headers: { 'Content-Type': 'application/json' },
+            });
+
+            const response = await POST(request);
+            expect(response.status).toBe(201);
+
+            const createCall = mocks.mockPrismaErrorItem.create.mock.calls.at(-1)?.[0];
+            expect(createCall.data.gradeSemester).toBe('三年级下');
+        });
+
+        it('请求中显式提供年级时应优先于默认年级', async () => {
+            mocks.mockPrismaUser.findUnique.mockResolvedValue({
+                ...mockUser,
+                defaultGradeSemester: '三年级下',
+            });
+            mocks.mockPrismaErrorItem.create.mockResolvedValue({
+                id: 'error-item-explicit-grade',
+                userId: 'user-123',
+                masteryLevel: 0,
+            });
+
+            const request = new Request('http://localhost/api/error-items', {
+                method: 'POST',
+                body: JSON.stringify({
+                    questionText: '显式年级题目',
+                    answerText: '答案',
+                    analysis: '解析',
+                    knowledgePoints: [],
+                    originalImageUrl: '',
+                    gradeSemester: '四年级上',
+                }),
+                headers: { 'Content-Type': 'application/json' },
+            });
+
+            await POST(request);
+            const createCall = mocks.mockPrismaErrorItem.create.mock.calls.at(-1)?.[0];
+            expect(createCall.data.gradeSemester).toBe('四年级上');
+        });
+
         it('应该正确处理字符串格式的知识点', async () => {
             const errorItemData = {
                 questionText: '题目',

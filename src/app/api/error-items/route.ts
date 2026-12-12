@@ -101,8 +101,13 @@ export async function POST(req: Request) {
             }
         }
 
-        // 计算年级
+        // 计算年级：优先用请求值，其次用用户在设置里选定的默认年级，
+        // 最后才按入学年份推算（老用户的兜底路径）。
         let finalGradeSemester = gradeSemester;
+        if (!finalGradeSemester && user.defaultGradeSemester) {
+            finalGradeSemester = user.defaultGradeSemester;
+            logger.debug({ finalGradeSemester }, 'Grade taken from user default setting');
+        }
         if (!finalGradeSemester && user.educationStage && user.enrollmentYear) {
             finalGradeSemester = calculateGrade(user.educationStage, user.enrollmentYear);
             logger.debug({ finalGradeSemester, educationStage: user.educationStage, enrollmentYear: user.enrollmentYear }, 'Grade calculated');

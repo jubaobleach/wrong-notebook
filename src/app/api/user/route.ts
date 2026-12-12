@@ -6,6 +6,7 @@ import { z } from "zod";
 import { hash } from "bcryptjs";
 import { unauthorized, notFound, badRequest, validationError, internalError } from "@/lib/api-errors";
 import { createLogger } from "@/lib/logger";
+import { normalizeGradeSemester } from "@/lib/grade-options";
 
 const logger = createLogger('api:user');
 
@@ -15,6 +16,8 @@ const userUpdateSchema = z.object({
     password: z.string().optional(),
     educationStage: z.string().optional(),
     enrollmentYear: z.number().optional().nullable(),
+    // null / 空字符串表示清除默认年级
+    defaultGradeSemester: z.string().nullable().optional(),
 });
 
 export async function GET() {
@@ -32,6 +35,7 @@ export async function GET() {
                 email: true,
                 educationStage: true,
                 enrollmentYear: true,
+                defaultGradeSemester: true,
                 // Do not return password
             }
         });
@@ -58,7 +62,8 @@ export async function PATCH(req: Request) {
 
     try {
         const body = await req.json();
-        const { name, email, password, educationStage, enrollmentYear } = userUpdateSchema.parse(body);
+        const { name, email, password, educationStage, enrollmentYear, defaultGradeSemester } =
+            userUpdateSchema.parse(body);
 
         const updateData: any = {};
 
@@ -67,6 +72,12 @@ export async function PATCH(req: Request) {
         if (educationStage && educationStage.trim()) updateData.educationStage = educationStage.trim();
         if (typeof enrollmentYear === 'number' && !isNaN(enrollmentYear)) {
             updateData.enrollmentYear = enrollmentYear;
+        }
+
+        // 默认年级：null / 空字符串 = 清除；否则写入归一化后的值
+        if (defaultGradeSemester !== undefined) {
+            const normalized = normalizeGradeSemester(defaultGradeSemester);
+            updateData.defaultGradeSemester = normalized;
         }
 
         // 验证邮箱格式（如果提供了邮箱）
@@ -95,6 +106,7 @@ export async function PATCH(req: Request) {
                 email: true,
                 educationStage: true,
                 enrollmentYear: true,
+                defaultGradeSemester: true,
             }
         });
 

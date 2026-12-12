@@ -168,6 +168,67 @@ describe('/api/user', () => {
             expect(updateCall.data).not.toHaveProperty('email');
         });
 
+        it('应该成功设置默认年级', async () => {
+            const updatedUser = {
+                name: 'Test User',
+                email: 'test@example.com',
+                educationStage: 'primary',
+                enrollmentYear: 2025,
+                defaultGradeSemester: '五年级上',
+            };
+            mocks.mockPrismaUser.update.mockResolvedValue(updatedUser);
+
+            const request = new Request('http://localhost/api/user', {
+                method: 'PATCH',
+                body: JSON.stringify({ defaultGradeSemester: ' 五年级上 ' }),
+                headers: { 'Content-Type': 'application/json' },
+            });
+
+            const response = await PATCH(request);
+            const data = await response.json();
+
+            expect(response.status).toBe(200);
+            expect(data.defaultGradeSemester).toBe('五年级上');
+            const updateCall = mocks.mockPrismaUser.update.mock.calls[0][0];
+            expect(updateCall.data.defaultGradeSemester).toBe('五年级上');
+        });
+
+        it('默认年级传 null 时应清除设置', async () => {
+            mocks.mockPrismaUser.update.mockResolvedValue({
+                name: 'Test User',
+                email: 'test@example.com',
+                defaultGradeSemester: null,
+            });
+
+            const request = new Request('http://localhost/api/user', {
+                method: 'PATCH',
+                body: JSON.stringify({ defaultGradeSemester: null }),
+                headers: { 'Content-Type': 'application/json' },
+            });
+
+            const response = await PATCH(request);
+            expect(response.status).toBe(200);
+            const updateCall = mocks.mockPrismaUser.update.mock.calls[0][0];
+            expect(updateCall.data.defaultGradeSemester).toBeNull();
+        });
+
+        it('未传默认年级字段时不应改动它', async () => {
+            mocks.mockPrismaUser.update.mockResolvedValue({
+                name: 'New Name',
+                email: 'test@example.com',
+            });
+
+            const request = new Request('http://localhost/api/user', {
+                method: 'PATCH',
+                body: JSON.stringify({ name: 'New Name' }),
+                headers: { 'Content-Type': 'application/json' },
+            });
+
+            await PATCH(request);
+            const updateCall = mocks.mockPrismaUser.update.mock.calls[0][0];
+            expect(updateCall.data).not.toHaveProperty('defaultGradeSemester');
+        });
+
         it('应该拒绝太短的密码', async () => {
             const request = new Request('http://localhost/api/user', {
                 method: 'PATCH',

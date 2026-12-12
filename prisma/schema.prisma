@@ -21,6 +21,9 @@ model User {
 
   educationStage String? // primary, junior_high, senior_high, university
   enrollmentYear Int?
+  // 用户手动选定的当前年级（如「五年级上」）。
+  // 录入错题时作为默认值，避免每题都要手打；未设置时回退到按入学年份推算。
+  defaultGradeSemester String?
 
   role     String  @default("user") // "admin" or "user"
   isActive Boolean @default(true) // 用户是否启用

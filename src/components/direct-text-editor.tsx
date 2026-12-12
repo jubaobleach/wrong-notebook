@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,9 +10,19 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { TagInput } from "@/components/tag-input";
 import { NotebookSelector } from "@/components/notebook-selector";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { inferSubjectFromName } from "@/lib/knowledge-tags";
 import type { MistakeStatus } from "@/lib/mistake-status";
+import { getGradeSemesterGroups, isKnownGradeSemester, type GradeStage } from "@/lib/grade-options";
+import { apiClient } from "@/lib/api-client";
+import type { UserProfile } from "@/types/api";
+
+/** 年级下拉的学段分组标题 */
+function gradeStageLabel(stage: GradeStage, t: ReturnType<typeof useLanguage>['t']): string {
+    if (stage === 'primary') return t.auth?.primary || 'Primary School';
+    if (stage === 'junior_high') return t.auth?.juniorHigh || 'Junior High';
+    return t.auth?.seniorHigh || 'Senior High';
+}
 
 interface DirectTextEditorProps {
     onSubmit: (data: {
@@ -46,6 +56,17 @@ export function DirectTextEditor({ onSubmit, defaultNotebookId, defaultNotebookN
     const [subjectId, setSubjectId] = useState(defaultNotebookId || "");
     const [gradeSemester, setGradeSemester] = useState("");
     const [paperLevel, setPaperLevel] = useState("a");
+
+    // 用设置中的默认年级预填，免去每次手打
+    useEffect(() => {
+        apiClient.get<UserProfile>("/api/user")
+            .then(user => {
+                if (user?.defaultGradeSemester) {
+                    setGradeSemester(user.defaultGradeSemester);
+                }
+            })
+            .catch(err => console.error("Failed to fetch default grade:", err));
+    }, []);
 
     const handleSubmit = async () => {
         if (!questionText.trim()) return;
@@ -167,13 +188,29 @@ export function DirectTextEditor({ onSubmit, defaultNotebookId, defaultNotebookN
                     </div>
                     <div className="space-y-2">
                         <Label>{t.editor?.gradeSemester || "年级/学期"}</Label>
-                        <input
-                            type="text"
-                            value={gradeSemester}
-                            onChange={(e) => setGradeSemester(e.target.value)}
-                            placeholder="如：初二上学期"
-                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                        />
+                        <Select
+                            value={gradeSemester || undefined}
+                            onValueChange={setGradeSemester}
+                        >
+                            <SelectTrigger>
+                                <SelectValue placeholder={t.editor?.gradeSemesterPlaceholder || "选择年级/学期"} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {getGradeSemesterGroups().map((group) => (
+                                    <SelectGroup key={group.stage}>
+                                        <SelectLabel>{gradeStageLabel(group.stage, t)}</SelectLabel>
+                                        {group.options.map((option) => (
+                                            <SelectItem key={option.value} value={option.value}>
+                                                {option.value}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
+                                ))}
+                                {gradeSemester && !isKnownGradeSemester(gradeSemester) && (
+                                    <SelectItem value={gradeSemester}>{gradeSemester}</SelectItem>
+                                )}
+                            </SelectContent>
+                        </Select>
                     </div>
                     <div className="space-y-2">
                         <Label>{t.editor?.paperLevel || "试卷难度"}</Label>

@@ -255,7 +255,7 @@ function PrintPreviewContent() {
                             {/* Original Image or Text */}
                             {showQuestionText && item.questionText ? (
                                 <div className="mb-4">
-                                    <MarkdownRenderer content={item.questionText} />
+                                    <MarkdownRenderer content={item.questionText} originalImageUrl={item.originalImageUrl} />
                                 </div>
                             ) : (
                                 item.originalImageUrl && (
